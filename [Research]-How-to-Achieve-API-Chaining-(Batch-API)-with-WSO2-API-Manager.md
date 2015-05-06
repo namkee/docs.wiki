@@ -78,3 +78,57 @@ Here I have attached API configs as well. However, I recommend you to create two
         </sam:credit>
     </soapenv:Body>
 </soapenv:Envelope>`
+ 원래 요청에 담겨진 정보는 두개의 백엔드 서비스를 호출하는데 필요하다. 
+첫번째 요청을 날리는 시점에 원래 요청을 별도로 저장해놓지 않으면 잃어버리게 된다.
+그렇기 때문에 원래 요청에서 필요한 정보를 메시지 컨텍스트에 저장해야한다.예제의 경우, ID와 금액정보를 메시지 컨텍스트에 저장해야한다. 컨텍스트의 메시지의 어떤 부분에라도 저장이 가능하다.
+예를들어 몇몇 시나리오에서는 전체 메시지가 저장된다. Property mediator 의 XPath를 이용해서 ID와 금액을 추출해서 저장할 거다.
+`
+<property xmlns:sam="http://samples.esb.wso2.org" name="ORG_ID" expression="//sam:credit/sam:id"/>
+<property xmlns:sam="http://samples.esb.wso2.org" name="ORG_AMOUNT" expression="//sam:credit/sam:amount"/>
+`
+
+이단계 이후에는 ID와 금액은 메시지 컨텍스트의 ORG_ID 와 ORG_AMOUNT 라는 이름의 프로퍼티에 각각 저장되어 확인이 가능하다. 
+이제 PersonInfoService API에 첫번째 요청을 보낼수 있다. 요청을 보내려면 XML이 필요하다. 그러니 Enrich Mediator를 써서 메시지 안에 삽입해야한다. 
+
+`<enrich>
+    <source type="inline" clone="true">
+        <sam:get xmlns:sam="http://samples.esb.wso2.org">
+        <sam:id>?</sam:id>
+        </sam:get>
+    </source>
+    <target type="body"/>
+</enrich>`
+
+이제 메시지를 로깅하고 PersonInfoEpr 엔드포인트에 요청을 보낸다. 또한 여기서 시퀀스를 받는걸 기억해라.
+그러면 응답은 첫 서비스 호출이 완료된 다음에 직접 지칭된 시퀀스로 이동한다.(personInfoSeq) 
+
+Configuration to log Message
+`<log level="full">
+	<property name="sequence" value="inSequence ­ request for PersonInfoService"/>
+</log>`
+
+Configuration to send request to PersonInfoEpr and receive response to personInfoSeq sequence.
+`<send receive="personInfoSeq">
+	<endpoint key="PersonInfoEpr"/>
+</send>`
+
+personInfoSeq 설정은 다음과 같다. 메시지를 CreditService를 위한 포맷으로 변경하려고 xslt 로 변형한다.
+응답이 곧바로 creditSeq로 가는걸 확인할수 있다. 최종 응답 메시지를 변경하려고 한다면 여기에서 수정하면 된다. 
+`<sequence name="personInfoSeq">
+	<xslt key="xslt">
+		<property name="amount" expression="get­property('ORG_AMOUNT')"/>
+	</xslt>
+	<property name="Action" value="urn:credit"/>
+	<send receive="creditSeq">
+		<endpoint key="CreditEpr"/>
+	</send>
+</sequence>`
+
+creditSeq 설정이다. 메시지를 로깅하고 클라이언트에게 바로 응답을 전송한다. 
+`<sequence name="creditSeq">
+	<log level="full"/>
+	<send/>
+</sequence>
+`
+batch API를 이용해서 완전한 service chaining 시나리오를 다뤘다. 
+특정한 시나리오를 구현하려면 좀더 복잡한 로직을 추가해야한다. 
