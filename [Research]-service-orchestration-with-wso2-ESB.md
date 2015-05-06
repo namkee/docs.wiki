@@ -13,17 +13,17 @@ ESB는 비즈니스 로직에 의해서 서로다른 서비스간에 통신과�
 차 주인은 등록증을 매년 갱신해야 하는거죠. 
 갱신하려면 유효한 보험을 가지고 있어야하고, 배기가스 테스트 통과증서가 있어야 하고 비용지불을 위해 신용카드를 가지고 있어야 하지요.
 ![](http://wso2.com/files/service_orchestration_1.png)
-#1. (Car Owner) request to License Renewal Service
+1. (Car Owner) request to License Renewal Service
 (License Renewal Service) 
-#2. request to Insurance Service
-#3. response from Insurance Service
-#4. request to Emission Test Service
-#5. response from Emission Test Service
-#6. request to License Service
-#7. response from License Service
-#8. request to Payment Service
-#9. response from Payment Service
-#10. (Car Owner) response from License Renewal Service
+2. request to Insurance Service
+3. response from Insurance Service
+4. request to Emission Test Service
+5. response from Emission Test Service
+6. request to License Service
+7. response from License Service
+8. request to Payment Service
+9. response from Payment Service
+10. (Car Owner) response from License Renewal Service
 
 시스템은 몇개의 서비스들을 orchestration 해야 만들어집니다. 
 License Service는 앞서 언급한 모든 값들이 파라미터로 필요하지만 차주인은 차번호와 신용카드 번호만 입력하면 됩니다.
