@@ -68,3 +68,6 @@ The API Service Layer abstracts away all backend services and dependencies behin
 ### Summary
  새로운 Netflix API 아키텍쳐는 기존의 포괄적인 RESTful API 를 탈피하는 중요한 출발점입니다. 동적인 JVM 기반 언어들은 Java API 와 reactive 프로그래밍 모델을 비동기식으로 조합할 수 있습니다. 높은 동시성의 코드를 개발하는데 안전하고 효율적인 강력한 조합임이 증명되었습니다.
  
+ 결함을 보완/보수 할수 있고 고성능의 플랫폼을 제공하면서도 대상 어플리케이션을 최상으로 컨트롤 할수 있게할 수있는 결과물을 내었습니다.
+ 
+ 다음에 이어질 포스팅은 새로운 아키텍쳐의 구체적인 구현내용과 상세한 운영적인 내용입니다. 
