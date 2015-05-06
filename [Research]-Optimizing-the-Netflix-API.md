@@ -11,4 +11,6 @@ by Ben Christensen
  이 시스템을 만들려는 목표는 여러가지가 있습니다. 
 
 ### 빈번한 호출을 없애자(Reduce Chattiness)
- 
+ 클라이언트/서버간의 잦은 통신은 디바이스의 구현중에서 가장 성능을 저해하는 요소 입니다. 이부분을 제거(줄이는) 것이 재설계를 추진함에 있어서 첫번째 중요한 키입니다. 
+ 기존의 REST 기반의 포괄적이고 잘게 쪼개진 모양의 Netflix API 에서는 각각의 호출의 응답은 사용자경험을 제공하기 위한 기능의 일부만을 위해 쓰이게 됩니다. 단 하나의 사용자 경험을 완성하기 위해서는 클라이언트 어플리케이션에서 여러번의 호출이 필요하게 되죠. 이런 모델은 다음과 같은 다이어그램으로 나타낼수 있죠.
+![original REST-based Neflix API](http://4.bp.blogspot.com/-ZRFQ9JX7mXk/UO4HuVD-m5I/AAAAAAAAAgM/4BBG936izL0/s1600/request-multi_1252.png)
