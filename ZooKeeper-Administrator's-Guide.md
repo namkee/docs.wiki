@@ -30,14 +30,14 @@ http://java.sun.com/javase/downloads/index.jsp
 3. Install the ZooKeeper Server Package. It can be downloaded from:
 http://hadoop.apache.org/zookeeper/releases.html
 4. Create a configuration file. This file can be called anything. Use the following settings as a starting point:
-    tickTime=2000
-    dataDir=/var/zookeeper/
-    clientPort=2181
-    initLimit=5
-    syncLimit=2
-    server.1=zoo1:2888:3888
-    server.2=zoo2:2888:3888
-    server.3=zoo3:2888:3888
+>     tickTime=2000
+>     dataDir=/var/zookeeper/
+>     clientPort=2181
+>     initLimit=5
+>     syncLimit=2
+>     server.1=zoo1:2888:3888
+>     server.2=zoo2:2888:3888
+>     server.3=zoo3:2888:3888
 You can find the meanings of these and other configuration settings in the section Configuration Parameters. A word though about a few here:
  ZooKeeper 앙상블을 구성하는 모든 서버는 서로 모두를 알고 있어야 합니다. server.id=host:port:port 형태로 몇줄을 추가하는것으로 설정 할 수 있습니다. host와 port는 이해하는 바와 같습니다. 각 서버의 id는 myid란 이름의 파일을 생성해서 지정할 수 있습니다. 각 서버의 dataDir 속성으로 지정한 데이터 디렉토리에 위치에 생성하면 됩니다. myid 파일은 각 서버의 id 값을 포함한 한줄로 구성된 파일입니다. 그래서 server1 의 myid는 "1"이라는 텍스트만 가지고 있습니다. id는 앙상블 내에서 중복이 없어야 하며 값은 1에서 255 사이의 값이어야 합니다. 
 5. If your configuration file is set up, you can start a ZooKeeper server:
