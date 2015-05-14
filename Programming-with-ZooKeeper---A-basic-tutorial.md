@@ -29,19 +29,21 @@ Both primitives use the following common excerpt of code:
             mutex.notify();
         }
     }
-Both classes extend SyncPrimitive. In this way, we execute steps that are common to all primitives in the constructor of SyncPrimitive. To keep the examples simple, we create a ZooKeeper object the first time we instantiate either a barrier object or a queue object, and we declare a static variable that is a reference to this object. The subsequent instances of Barrier and Queue check whether a ZooKeeper object exists. Alternatively, we could have the application creating a ZooKeeper object and passing it to the constructor of Barrier and Queue.
+두개의 클래스 모두 SyncPrimitive클래스를 상속 받는다. 모든 기본 요소들을 생성자에 넣어놓고 공통으로 실행되도록 한다. 예제를 간단한 상태로 유지하기 위해서 Barrier 객체와 Queue 객체에 쓰일 ZooKeeper 객체를 생성하도록 했다. 그리고 static 변수로 선언해서 이 객체를 참조할 수 있도록 했다. 이후 Barrier와 Queue 인스턴스에서 ZooKeeper 객체가 존재하는지 체크한다. 다른 방법으로 Barrier와 Queue 객체 생성자에 ZooKeeper 생성자를 파라미터로 받게 하는 방법이 있다.
+  
+ Watch 들이 프로세스 알람을 받도록 하기 위해서 `process()` 메소드를 사용한다. 이어지는 내용에서 Watch들에 관련한 일련의 코드들을 확인 할 수 있다. Watch는 ZooKeeper가 node의 변경을 클라이언트에 알려줄수 있도록 하는 내부 구조이다. 예를들어 클라이언트가 다른 클라이언트들이 barrier와 끊기는 순간을 기다리고 있다면 Watch를 세팅해서 특정 node가 수정되는것을 기다리게 된다. 그 시점이 대기상태가 끝났음을 나타낼수 있다. 이 부분이 이예제를 통해서 명확해질 것이다.
 
-We use the process() method to process notifications triggered due to watches. In the following discussion, we present code that sets watches. A watch is internal structure that enables ZooKeeper to notify a client of a change to a node. For example, if a client is waiting for other clients to leave a barrier, then it can set a watch and wait for modifications to a particular node, which can indicate that it is the end of the wait. This point becomes clear once we go over the examples.
+# Barriers
 
-Barriers
-A barrier is a primitive that enables a group of processes to synchronize the beginning and the end of a computation. The general idea of this implementation is to have a barrier node that serves the purpose of being a parent for individual process nodes. Suppose that we call the barrier node "/b1". Each process "p" then creates a node "/b1/p". Once enough processes have created their corresponding nodes, joined processes can start the computation.
+프로세스들이 연산을 시작하고 종료하는것을 동기화 할수 있게 하는것이 Barrier의 기본이다. 이를 구현하기 위한 일반적인 아이디어는 개별 프로세스 노드들을 가지고 있는 부모 barrier 노드를 통해 구현하는 것이다. barrier 노드를 `"/b1"` 이라고 가정하자. 각 프로세스는 `"p"`라고 하자. 각 노드에 해당하는 충분한 프로세스들이 생성되면, 일련의 프로세스들이 연산을 시작할 수 있다. 
 
-In this example, each process instantiates a Barrier object, and its constructor takes as parameters:
+이 예제에서 각 프로세스는 Barrier객체를 사용하므로 생성자에는 다음과 같은 파라미터들이 필요하다. 
 
-the address of a ZooKeeper server (e.g., "zoo1.foo.com:2181")
-the path of the barrier node on ZooKeeper (e.g., "/b1")
-the size of the group of processes
-The constructor of Barrier passes the address of the Zookeeper server to the constructor of the parent class. The parent class creates a ZooKeeper instance if one does not exist. The constructor of Barrier then creates a barrier node on ZooKeeper, which is the parent node of all process nodes, and we call root (Note: This is not the ZooKeeper root "/").
+* the address of a ZooKeeper server (e.g., "zoo1.foo.com:2181")
+* the path of the barrier node on ZooKeeper (e.g., "/b1")
+* the size of the group of processes
+
+Barrier의 생성자는 Zookeeper 서버의 주소를 부모 클래스 생성자에 넘긴다. 부모클래스는 ZooKeeper 인스턴스가 없는 경우 생성한다. Barrier의 생성자는 ZooKeeper에 모든 프로세스 노드의 부모 노드인 barrer 노드들 생성한다. 이걸 루트라 하자 (Note: This is not the ZooKeeper root "/").
 
         /**
          * Barrier constructor
@@ -80,7 +82,7 @@ The constructor of Barrier passes the address of the Zookeeper server to the con
             }
 
         }
-To enter the barrier, a process calls enter(). The process creates a node under the root to represent it, using its host name to form the node name. It then wait until enough processes have entered the barrier. A process does it by checking the number of children the root node has with "getChildren()", and waiting for notifications in the case it does not have enough. To receive a notification when there is a change to the root node, a process has to set a watch, and does it through the call to "getChildren()". In the code, we have that "getChildren()" has two parameters. The first one states the node to read from, and the second is a boolean flag that enables the process to set a watch. In the code the flag is true.
+barrier에 진입하기위해 프로세스는 `enter()`메소드를 호출한다. 프로세스는 노드 이름에 호스트명을 사용해서 루트 아래에 노드를 생성한다. 그리고나서 충분한 프로세스들이 barrier에 진입할 때까지 대기한다. 루트 노드가 가진 `getChildren()`을 이용해서 자식의 갯수를 체크하고, 충분하지 않은 경우에는 알림을 기다리고 있는다. 프로세스가 getChildren() 메소드를 호출하도록 watch를 세팅하게되면 루트 노드에 변경이 있으면 알림을 받는다. 코드상에서 getChildren()메소드는 두개의 파라미터를 받는데, 하나는 읽어야할 노드이고, 두번째는 프로세스가 Watch를 사용하는지 여부를 알려줄 플래그 값이다. 코드상에서 플래그 값은 true이다. 
 
         /**
          * Join barrier
@@ -107,7 +109,7 @@ To enter the barrier, a process calls enter(). The process creates a node under 
         }
 Note that enter() throws both KeeperException and InterruptedException, so it is the reponsability of the application to catch and handle such exceptions.
 
-Once the computation is finished, a process calls leave() to leave the barrier. First it deletes its corresponding node, and then it gets the children of the root node. If there is at least one child, then it waits for a notification (obs: note that the second parameter of the call to getChildren() is true, meaning that ZooKeeper has to set a watch on the the root node). Upon reception of a notification, it checks once more whether the root node has any child.
+연산이 종료되면 프로세스는 `leave()`메소드를 호출하고 barrier를 떠난다. 먼저 자신에 해당하는 노드를 지우고, 루트노드의 자식들을 가져온다. 만약 하나라도 자식이 있으면 알림을 기다리고 있는다.(obs: note that the second parameter of the call to getChildren() is true, meaning that ZooKeeper has to set a watch on the the root node) 알림을 받는 순간 한번이상 루트노드가 자식노드를 가지고 잇는지 체크한다. 
 
         /**
          * Wait until all reach barrier
