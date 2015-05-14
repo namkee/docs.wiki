@@ -32,13 +32,13 @@ http://hadoop.apache.org/zookeeper/releases.html
 4. Create a configuration file. This file can be called anything. Use the following settings as a starting point:
 
 
-    tickTime=2000 
-    dataDir=/var/zookeeper/ 
-    clientPort=2181 
-    initLimit=5 
-    syncLimit=2 
-    server.1=zoo1:2888:3888 
-    server.2=zoo2:2888:3888 
+    tickTime=2000
+    dataDir=/var/zookeeper/
+    clientPort=2181
+    initLimit=5
+    syncLimit=2
+    server.1=zoo1:2888:3888
+    server.2=zoo2:2888:3888
     server.3=zoo3:2888:3888
 
 You can find the meanings of these and other configuration settings in the section Configuration Parameters. A word though about a few here:
