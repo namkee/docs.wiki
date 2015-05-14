@@ -1,5 +1,5 @@
 # Deployment
-이 문서에는 Zookeeper 배포 관련 정보와 아래 주제를 다루게 됩니다.
+이 배포 영역 문서에서는 Zookeeper 배포 관련 정보와 아래 주제를 다루게 됩니다.
 
 * System Requirements
 * Clustered (Multi-Server) Setup
@@ -41,54 +41,44 @@ http://hadoop.apache.org/zookeeper/releases.html
 You can find the meanings of these and other configuration settings in the section Configuration Parameters. A word though about a few here:
  ZooKeeper 앙상블을 구성하는 모든 서버는 서로 모두를 알고 있어야 합니다. `server.id=host:port:port` 형태로 몇줄을 추가하는것으로 설정 할 수 있습니다. host와 port는 이해하는 바와 같습니다. 각 서버의 id는 myid란 이름의 파일을 생성해서 지정할 수 있습니다. 각 서버의 dataDir 속성으로 지정한 데이터 디렉토리에 위치에 생성하면 됩니다. myid 파일은 각 서버의 id 값을 포함한 한줄로 구성된 파일입니다. 그래서 server1 의 myid는 "1"이라는 텍스트만 가지고 있습니다. id는 앙상블 내에서 중복이 없어야 하며 값은 1에서 255 사이의 값이어야 합니다. 
 5. If your configuration file is set up, you can start a ZooKeeper server:
-$ java -cp zookeeper.jar:lib/log4j-1.2.15.jar:conf \ org.apache.zookeeper.server.quorum.QuorumPeerMain zoo.cfg
+`$ java -cp zookeeper.jar:lib/log4j-1.2.15.jar:conf \ org.apache.zookeeper.server.quorum.QuorumPeerMain zoo.cfg`
 QuorumPeerMain starts a ZooKeeper server, JMX management beans are also registered which allows management through a JMX management console. The ZooKeeper JMX document contains details on managing ZooKeeper with JMX.
 See the script bin/zkServer.sh, which is included in the release, for an example of starting server instances.
-Test your deployment by connecting to the hosts:
-In Java, you can run the following command to execute simple operations:
-$ java -cp zookeeper.jar:src/java/lib/log4j-1.2.15.jar:conf \ org.apache.zookeeper.ZooKeeperMain 127.0.0.1:2181
+6. Test your deployment by connecting to the hosts:
+* In Java, you can run the following command to execute simple operations:
+`$ java -cp zookeeper.jar:src/java/lib/log4j-1.2.15.jar:conf \ org.apache.zookeeper.ZooKeeperMain 127.0.0.1:2181`
 In C, you can compile either the single threaded client or the multithreaded client: or n the c subdirectory in the ZooKeeper sources. This compiles the single threaded client:
-$ make cli_st
+`$ make cli_st`
 And this compiles the mulithreaded client:
-$ make cli_mt
+`$ make cli_mt`
 Running either program gives you a shell in which to execute simple file-system-like operations. To connect to ZooKeeper with the multithreaded client, for example, you would run:
-$ cli_mt 127.0.0.1:2181
-Single Server and Developer Setup
+`$ cli_mt 127.0.0.1:2181`
+
+## Single Server and Developer Setup
 If you want to setup ZooKeeper for development purposes, you will probably want to setup a single server instance of ZooKeeper, and then install either the Java or C client-side libraries and bindings on your development machine.
 
 The steps to setting up a single server instance are the similar to the above, except the configuration file is simpler. You can find the complete instructions in the Installing and Running ZooKeeper in Single Server Mode section of the ZooKeeper Getting Started Guide.
 
 For information on installing the client side libraries, refer to the Bindings section of the ZooKeeper Programmer's Guide.
 
-Administration
-This section contains information about running and maintaining ZooKeeper and covers these topics:
+# Administration
+이 관리 영역에서는 ZooKeeper 실행과 운영과 관련된 주제들을 다룹니다.
 
-Designing a ZooKeeper Deployment
-Provisioning
-Things to Consider: ZooKeeper Strengths and Limitations
-Administering
-Maintenance
-Monitoring
-Logging
-Troubleshooting
-Configuration Parameters
-ZooKeeper Commands: The Four Letter Words
-Data File Management
-Things to Avoid
-Best Practices
-Designing a ZooKeeper Deployment
-The reliablity of ZooKeeper rests on two basic assumptions.
+## Designing a ZooKeeper Deployment
+ ZooKeeper의 신뢰도는 두가지 기본 추정에 달려 있습니다.
 
-Only a minority of servers in a deployment will fail. Failure in this context means a machine crash, or some error in the network that partitions a server off from the majority.
-Deployed machines operate correctly. To operate correctly means to execute code correctly, to have clocks that work properly, and to have storage and network components that perform consistently.
-The sections below contain considerations for ZooKeeper administrators to maximize the probability for these assumptions to hold true. Some of these are cross-machines considerations, and others are things you should consider for each and every machine in your deployment.
+1. 배포되어 있는 서버중에 과반을 넘지않은 수의 서버가 문제가 있는 경우. 이상황에서 'Failure'의 의미는 기계적인 결함이거나 다수의 서버로부터 네트워크 통신간에 에러가 발생한 경우 입니다.
+2. 배포되어 있는 서버가 정상적으로 동작하고 있는 경우. 정상 동작이라는 의미는 코드를 정확히 실행 했다는 의미입니다. 올바르게 수행되고, 저장되고 네트워크 컴포넌트의 동작이 지속적으로 정상적이라는 의미입니다. 
 
-Cross Machine Requirements
-For the ZooKeeper service to be active, there must be a majority of non-failing machines that can communicate with each other. To create a deployment that can tolerate the failure of F machines, you should count on deploying 2xF+1 machines. Thus, a deployment that consists of three machines can handle one failure, and a deployment of five machines can handle two failures. Note that a deployment of six machines can only handle two failures since three machines is not a majority. For this reason, ZooKeeper deployments are usually made up of an odd number of machines.
+이어지는 내용은 ZooKeeper 관리자가 위 두가지 가정이 참이 되는 확률을 최대치로 유지하기 위한 여러가지 방법들을 소개합니다. 하드웨어상의 가정이 깔려있으므로 각자의 배포 환경에 맞추어 생각하면 되겠습니다.
 
-To achieve the highest probability of tolerating a failure you should try to make machine failures independent. For example, if most of the machines share the same switch, failure of that switch could cause a correlated failure and bring down the service. The same holds true of shared power circuits, cooling systems, etc.
+### Cross Machine Requirements
+ZooKeeper 서비스가 정상 동작하기 위해서 과반수 이상의 서버들이 서로 통신이 가능하면서 문제없는 상태로 유지하고 있어야 합니다. 배포를 진행하려면 수용가능한 수(F)의 서버를 대상으로 해야 합니다. 배포가능한 서버의 수는 `2*F+1`입니다. 만약 3대로 이루어진 경우 1대만 가능하고, 5대라면 2대가 가능합니다. 6대로 늘렸다고 해도 역시 2대만 가능합니다. 3대가 과반수가 넘지 않기 때문이죠. 이러한 이유로 ZooKeeper는 홀수 대로 구성하는 것이 일반적입니다.
 
-Single Machine Requirements
+높은 확률의 서버실패 복구를 위해서는 서버들을 각 서버의 실패에 독립적으로 구성해야 합니다. 예를 들어 모든 서버가 하나의 스위치를 공유하고 있다면 스위치가 문제생기는 경우 서비스 전체에 영향을 끼칠수 있습니다. 같은 전력회로, 냉방 시스템을 사용하는 것도 같은 경우입니다.
+
+### Single Machine Requirements
+만약에 ZooKeeper 가 다른 프로그램들과 같은서버에 설치되어 스토리지나 CPU, Network, Memory 와 같은 자원을 사용하는데 경쟁이 발생해 제약이 생긴다면 성능을 현저하게 저하 시키게 됩니다. 로그의 변경이 이루어지는 명령의 경우 변경이 완료되기 이전에 
 If ZooKeeper has to contend with other applications for access to resourses like storage media, CPU, network, or memory, its performance will suffer markedly. ZooKeeper has strong durability guarantees, which means it uses storage media to log changes before the operation responsible for the change is allowed to complete. You should be aware of this dependency then, and take great care if you want to ensure that ZooKeeper operations aren’t held up by your media. Here are some things you can do to minimize that sort of degradation:
 
 ZooKeeper's transaction log must be on a dedicated device. (A dedicated partition is not enough.) ZooKeeper writes the log sequentially, without seeking Sharing your log device with other processes can cause seeks and contention, which in turn can cause multi-second delays.
