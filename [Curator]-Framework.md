@@ -46,3 +46,57 @@ CuratorFramework은 Fluent 스타일의 인터페이스를 사용합낟. 각 호
  * 백그라운드의 명령이 완료되거나 Watch가 발동한경우 호출된다. 주어진 이벤트 내용인지 확인한다.
 
 ## ClientEvent
+ClientEvent 객체는 백그라운드 알림과 Watch를 발동거는 모든 type을 가지고 있는 super-set POJO 입니다. ClientEvent에서 이벤트마다 유효한 값을 가져올수 있는 필드가 다릅니다. getType()메서드의 결과를 통해서 각 유효한 필드를 사용하면 됩니다.
+
+CREATE	getResultCode() and getPath()
+DELETE	getResultCode() and getPath()
+EXISTS	getResultCode(), getPath() and getStat()
+GETDATA	getResultCode(), getPath(), getStat() and getData()
+SETDATA	getResultCode(), getPath() and getStat()
+CHILDREN	getResultCode(), getPath(), getStat(), getChildren()
+WATCHED	getWatchedEvent()
+
+
+# Namespaces
+ZooKeeper 클러스터는 공유된 환경에서 동작 하기 때문에 namespace를 각 어플리케이션에서 사용하는데 충돌나지 않도록 서로 잘 맞추는 것이 중요합니다. 
+CuratorFramework는 namespace의 개념을 가지고 있습니다. CuratorFramework 인스턴스를 Builder를 통해서 생성하면서 namespace를 세팅 할수 있습니다. CuratorFramework가 모든 API호출시마나 경로 앞에 namespace를 붙일겁니다. 
+
+    CuratorFramework    client = CuratorFrameworkFactory.builder().namespace("MyApp") ... build();
+    ...
+    client.create().forPath("/test", data);
+    // node was actually written to: "/MyApp/test"
+
+
+# Temporary Connections
+Temporary CuratorFramework instances are meant for single requests to ZooKeeper ensembles over a failure prone network such as a WAN. The APIs available from CuratorTempFramework are limited. Further, the connection will be closed after a period of inactivity.
+
+This is based on an idea mentioned in a post by Camille Fournier: http://whilefalse.blogspot.com/2012/12/building-global-highly-available.html.
+
+Creating a CuratorTempFramework
+
+CuratorTempFramework instances are created via the CuratorFrameworkFactory just like normal CuratorFramework instances. However, instead of calling the build() method, call buildTemp(). buildTemp() creates a CuratorTempFramework instance that closes itself after 3 minutes of inactivity. There is an alternate version of buildTemp() that allows you to specify the inactivity period.
+
+Limited API
+
+CuratorTempFramework instances provide the following methods:
+
+    /**
+     * Stop the client
+     */
+    public void     close();
+
+    /**
+     * Start a transaction builder
+     *
+     * @return builder object
+     * @throws Exception errors
+     */
+    public CuratorTransaction inTransaction() throws Exception;
+
+    /**
+     * Start a get data builder
+     *
+     * @return builder object
+     * @throws Exception errors
+     */
+    public TempGetDataBuilder getData() throws Exception;
