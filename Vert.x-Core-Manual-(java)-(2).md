@@ -60,3 +60,118 @@ consumer 메서드를 호출하게되면 MessageConsumer의 인스턴스가 반�
         System.out.println("I have received a message: " + message.body());
     });
 
+클러스터링된 이벤터 버스에 핸들러를 등록할때는 클러스터의 모든 노드들에 등록될때까지 조금 시간이 걸립니다. 클러스터의 모든 노드들에 등록이 완료되었음을 노티받으려면 완료핸들러를 MessageConsumer 객체에 등록하면 됩니다. 
+
+    consumer.completionHandler(res -> {
+        if (res.succeeded()) {
+            System.out.println("The handler registration has reached all nodes");
+        } else {
+            System.out.println("Registration failed!");
+        }
+    });
+
+
+### Un-registering Handlers
+ 핸들러 등록을 해제하려면 unregister 메서드를 호출하면 됩니다. 클러스터링된 이벤트 버스에서 해제할경우 모든 노드에 전파될때까지 시간이 걸립니다. 완료 노틸를 받으려면 핸들러를 명시해줍니다.
+
+    consumer.unregister(res -> {
+        if (res.succeeded()) {
+            System.out.println("The handler un-registration has reached all nodes");
+        } else {
+            System.out.println("Un-registration failed!");
+        }
+    });
+
+### Publishing messages
+메시지를 발행하는 것은 간단합니다. publish 메서드에 주소와 데이터를 넘겨주면 됩니다. 
+
+    eventBus.publish("news.uk.sport", "Yay! Someone kicked a ball");
+
+news.uk.sport 주소를 등록한 모든 핸들러에 메시지가 전달될겁니다.
+
+### Sending messages
+메시지를 전송하는것은 주소를 등록한 핸들러중에서 오직 하나의 핸들러만 받게 됩니다. 이건 point-to-point메시징 패턴입니다. 라운드로빈 방식으로 수신할 핸들러가 정해집니다. 
+
+    eventBus.send("news.uk.sport", "Yay! Someone kicked a ball");
+
+### Setting headers on messages
+이벤트 버스를 이용해서 메시지를 전송 할때 헤더를 포함시킬수 있습니다.
+전송이나 발행 시점에 DeliveryOptions를 제공해서 전달 할 수 있습니다.
+
+    DeliveryOptions options = new DeliveryOptions();
+    options.addHeader("some-header", "some-value");
+    eventBus.send("news.uk.sport", "Yay! Someone kicked a ball", options);
+
+### The Message object
+메시지 핸들러를 통해서 전달받는 객체는 Message 입니다. body메서드로 전송/발행된 메시지 값을 가져올수 있습니다. 헤더는 headers메서드를 통해 확인 할 수 있습니다.
+
+### Replying to messages
+때론 메시지를 전송하고 수신처로부터 응답을 받고 싶은 경우가 있습니다. Request-Response패턴으로 알려져 있습니다.
+메시지 전송시에 응답핸들러를 명시해주어야 합니다. 수신처에서 메시지를 받으면 reply 메서드를 호출해서 응답을 보낼 수 있습니다. 그러면 메시지 발송부분에서는 응답 핸들러를 통해서 응답 메시지를 확인 할수 있습니다.
+예제를 보면 좀더 명확합니다.
+#### 수신 부분 :
+
+    MessageConsumer<String> consumer = eventBus.consumer("news.uk.sport");
+    consumer.handler(message -> {
+        System.out.println("I have received a message: " + message.body());
+        message.reply("how interesting!");
+    });
+
+#### 발송 부분 :
+
+    eventBus.send("news.uk.sport", "Yay! Someone kicked a ball across a patch of grass", ar -> {
+        if (ar.succeeded()) {
+            System.out.println("Received reply: " + ar.result().body());
+        }
+    });
+
+응답은 또한 다시 응답을 보낼수 있으므로 두 부분 사이에 여러번의 대화를 생성할 수 있습니다. 
+
+### Sending with timeouts
+메시지를 전송하면서 응답핸들러를 명시한경우 여기에 타임아웃을 설정 할 수 있습니다. 만약 응답이 그시간안에 이루어지지 않으면 응답핸들러는 실패로 취소됩니다. 기본 값은 30초입니다.
+
+### Send Failures
+메시지는 아래와 같은 이유들로 전송에 실패 할 수 있습니다.
+* 메시지를 전송할수 있는 핸들러가 없는 경우 \
+* 수신부분에서 명시적으로 fail 시킨경우
+위의 모든 경우에 응답핸들러는 특정 실패를 가지고 실행 됩니다.
+
+### Message Codecs
+이벤트 버스를 거쳐서 어떠한 형태의 객체도 전송할수 있습니다. 그러기 위해서는 message codec을 정의하고 등록해야 합니다.
+메시지 코덱은 메시지의 전송/발행 시점에 이름과 당신이 정의한 DeliveryOptions 에서의 이름을 가집니다. 
+
+    eventBus.registerCodec(myCodec);
+    DeliveryOptions options = new DeliveryOptions().setCodecName(myCodec.name());
+    eventBus.send("orders", new MyPOJO(), options);
+
+만약 특정 유형을 지속적으로 사용하고자 하는경우 default 코덱으로 등록할 수 있습니다. 이를 통해서 매번 전송할때마다 코덱을 지정해줄 필요가 없습니다. 
+
+코덱을 해제하려면 unregisterCodec메서드를 이용하세요.
+메시지 코덱은 encode와 decode할때 같은 타입으로 지정할 필요는 없습니다. 예를 들어 전송할 때 MyPOJO 클래스로 코덱을 쓰는 경우라 하더라도 전송된 결과는 MyOtherPOJO클래스로 도착할 수 있습니다.
+
+### Clustered Event Bus
+이벤트 버스는 단일 Vert.x 인스턴스 안에만 존재하는 것은 아닙니다. 다른 Vert.x 인스턴스들과 클러스터링 하게되면 네트워크상에 하나의 분산된 이벤트 버스로 형성될 수 있습니다. 
+
+### Clustering programmatically
+Vert.x 인스턴스를 클러스터링으로 설정하고 클러스터링된 이벤트버스를 가져올 수 있다. 
+
+    VertxOptions options = new VertxOptions();
+    Vertx.clusteredVertx(options, res -> {
+        if (res.succeeded()) {
+            Vertx vertx = res.result();
+            EventBus eventBus = vertx.eventBus();
+            System.out.println("We now have a clustered event bus: " + eventBus);
+        } else {
+            System.out.println("Failed: " + res.cause());
+        }
+    });
+
+또한 ClusterManager를 classpath 상에 구현해 놓아야 한다. 예를들어 기본값은 HazelcastClusterManager 다.
+
+Clustering on the command line
+
+You can run Vert.x clustered on the command line with
+
+vertx run my-verticle.js -cluster
+Automatic clean-up in verticles
+If you’re registering event bus handlers from inside verticles, those handlers will be automatically unregistered when the verticle is undeployed.
