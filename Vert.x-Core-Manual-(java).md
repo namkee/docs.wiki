@@ -158,6 +158,92 @@ executeBloking 을 호출하는것입니다. 실행해야하는 blocking code �
 
 기본값으로 만약 executeBlocking 이 동일한 context 에서 여러번 호출되면(예를 들어 동일한 버티클 인스턴스) 다른 excuteBlocking이 연속으로 실행됩니다.(즉, 다른것 수행후 한번)
  만약 실행 순서에 관여하고 싶지 않다면 executeBlocking 호출할때 ordered 를 false로 넘겨주면 됩니다. 이러한 경우에 worker pool 에서 병행 실행됩니다. 
-blocking code를 실행하는 또다른 방법은 worker verticle을 사용하는 겁니다. worker 버티클은 항상 worker
+blocking code를 실행하는 또다른 방법은 worker verticle을 사용하는 겁니다. worker 버티클은 항상 worker pool 의 쓰레드에서 실행 됩니다. 
+
+# Verticles
+Vert.x 는 간단하고, 확장가능하고, actor 기반 배포와 동시성모델로부터 출발 했습니다. 직접 모든걸 작성해야만 했던 상황에서 벗어나게끔 하려는 시도입니다. 
+이 모델은 모든것이 선택적입니다. Vert.x 는 원하지 않은 방법으로 어플리케이션을 만들도록 강요하지 않습니다.
+ 엄격한 Actor 모델 구현을 하도록 강요하는 것은 아니지만 동시성, 확장성, 배포에 있어서 특별히 준수해야할 것들은 있습니다. 
+이 모델을 사용하려면 몇개의 버티클로 코드를 작성해야 합니다.
+버티클은 Vert.x에 의해 배포되고 실행되는 코드의 덩어리입니다. Vert.x가 지원하는 어떤 언어로도 작성할 수 있습니다. 단일 어플리케이션이더라도 여러개의 언어로 쓰여진 버티클이 포함될 수 있습니다.
+ Actor 모델에서 actor와 버티클이 유사하다고 생각할 수 있습니다.
+하나의 어플리케이션은 같은 Vert.x 인스턴스에 동시에 많은 버티클 인스턴스로 구성됩니다. 다른 버티클 인스턴스들은 이벤트 버스에 메시지를 전송해서 통신가능합니다.
+
+## Writing Veticles
+버티클 클래스는 Verticle interface를 구현해야 합니다. 보통 추상 클래스 AbstractVerticle을 상속해서 구현 합니다.
+다음과 같이 구현할 수 있습니다.
+
+    public class MyVerticle extends AbstractVerticle {
+    
+        // Called when verticle is deployed
+        public void start() {
+        }
+    
+        // Optional - called when verticle is undeployed
+        public void stop() {
+        }
+    }
+
+예제에서 처럼 start 메서드를 override 합니다. 
+Vert.x 가 버티클을 배포하면 start 메서드를 호출 합니다. 메서드가 수행 완료되면 버티클은 시작된 상태로 인식됩니다.
+또한 선택적으로 stop 메서드를 override 할수 있습니다. Vert.x가 undeploy하는 시점에 호출되며 메서드가 수행 완료되면 버티클은 중지된 상태로 인식됩니다.
+
+## Asynchronous Verticle start and stop
+버티클이 시작되면 무엇인가 수행할 것이 있는 경우가 있을겁니다. 실행하는데 몇초가 걸리지만 실행 완료되기 전까지는 버티클이 배포완료된것으로 인식되지 않아야 하는 경우가 바로 그럴겁니다. 예를 들면 start메서드 안에서 다른 버티클들을 배포해야 하는경우도 그렇습니다. 
+ Golden Rule을 어기지 않기 위해서는 start 메서드에서 다른 버티클들을 배포하기위해서 block해서는 안됩니다. 
+그럼 어떻게 해야 할까요?
+해결법은 비동기식 start메서드를 구현하는 방법이 있습니다. Future 파라미터를 필요로 합니다. 메서드가 버티클을 리턴하면 배포완료되었다고 인식되지 않게됩니다. 후에 모든 필요한 작업들이 완료되고 나면 Futrue의 complete메서드를 호출 할수 있습니다. 이 호출이 완료되었다는 신호입니다.
+
+public class MyVerticle extends AbstractVerticle {
+
+  public void start(Future<Void> startFuture) {
+    // Now deploy some other verticle:
+
+    vertx.deployVerticle("com.foo.OtherVerticle", res -> {
+      if (res.succeeded()) {
+        startFuture.complete();
+      } else {
+        startFuture.fail();
+      }
+    });
+  }
+}
+
+비슷하게 stop메서드도 비동기식으로 구현할 수 있습니다.
+public class MyVerticle extends AbstractVerticle {
+
+  public void start() {
+    // Do something
+  }
+
+  public void stop(Future<Void> startFuture) {
+    obj.doSomethingThatTakesTime(res -> {
+      if (res.succeeded()) {
+        startFuture.complete();
+      } else {
+        startFuture.fail();
+      }
+    });
+  }
+}
+
+INFO: 버티클에 의해서 시작된 자식 버티클을 수동으로 stop메서드에서 undeploy 할 필요는 없습니다. Vert.x 가 부모가 undeploy 하면 자식 버티클은 자동으로 undeploy 합니다.
+
+
+## Verticle types
+3가지 유형의 버티클이 있습니다.
+### Standard vertilces
+ 일반적인 유형의 버티클입니다. 항상 이벤트 루프 쓰레드를 이용해서 실행됩니다. 다음 섹션에서 다룹니다.
+### Worker Verticles
+ worker pool의 쓰레드를 이용해서 수행합니다. 하나 이상의 쓰레드에서 동시에 수행되지 않습니다.
+### multi-threaded worker verticles
+ worker pool의 쓰레드를 이용해서 수행합니다. 하나 이상의 쓰레드에서 동시 수행 될 수 있습니다.
+
+## Standard Verticles
+일반 버티클은 생성되고 start 메서드가 이벤트루프에의해서 호출될때 이벤트루프 쓰레드에 할당됩니다. core API 의 이벤트 루프에서 제공하는 핸들러를 사용하는 메서드를 호출하게 되면 같은 이벤트 루프에서 실행합니다. 
+ 버티클 인스턴스안의 구현된 코드들이 항상 같은 이벤트 루프에서 실행하는 것을 보장한다는 의미입니다.(코드 안에서 쓰레드를 생성하고 호출하지 않는한!)
+ 그러므로 어플리케이션의 모든 코드들은 싱글 쓰레드로 돌아가는것만 고려해서 작성할수 있고 Vert.x는 오로지 쓰레드와 확장에만 신경쓰게됩니다. 동기화처리나 volatile은 더이상 신경쓰지 않아도 됩니다. 그리고 multi-thread 어플리케이션을 개발하면서 고려해야 했던 전통적인 데드락을 방지하기 위한 수작업이나 경쟁상황을 피하기 위한 수많은 고민들로부터 해방될 수 있습니다.
+
+##Worker Vertilces
 
 
