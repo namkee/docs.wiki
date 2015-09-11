@@ -438,288 +438,264 @@ http client 는 매우 유연한 구조를 가지고 있어서 다양한 방법�
       System.out.println("Received response with status code " + response.statusCode());
     });
 
+host/port 를 명시하는 두개의 메소드 모두 client를 이용해서 요청을 생성하는 모든 방법을 제공합니다.
 
-Both methods of specifying host/port are supported for all the different ways of making requests with the client.
+### Simple requests with no request body
+GET, OPTIONS, HEAD 처럼 요청에 body가 없는 상태로 HTTP 요청을 생성해야하는 경우가 있습니다. 
+Vert.x에서 가장 간결하게 할 수 있는 방법은 Now 로 시작하는 메서드들을 사용하는 겁니다. 예를들면 getNow
+이 메서드들은 http 요청을 생성하고 하나의 method 호출로 전송하고 응답이 오면 호출될 핸들러를 명시할수 있습니다. 
 
-Simple requests with no request body
+    HttpClient client = vertx.createHttpClient();
+    // Send a GET request
+    client.getNow("/some-uri", response -> {
+      System.out.println("Received response with status code " + response.statusCode());
+    });
+    
+    // Send a GET request
+    client.headNow("/other-uri", response -> {
+      System.out.println("Received response with status code " + response.statusCode());
+    });
 
-Often, you’ll want to make HTTP requests with no request body. This is usually the case with HTTP GET, OPTIONS and HEAD requests.
+### Writing general requests
+요청 method를 어떤것을 사용할지 실행중에 결정해야하는 경우도 있을 겁니다. 이러한경우 범용으로 사용할수 있는 request 메서드를 제공합니다. 실행시간에 HTTP method를 넘겨 줄 수 있습니다.
 
-The simplest way to do this with the Vert.x http client is using the methods prefixed with Now. For example getNow.
+    HttpClient client = vertx.createHttpClient();
+    
+    client.request(HttpMethod.GET, "some-uri", response -> {
+      System.out.println("Received response with status code " + response.statusCode());
+    }).end();
+    
+    client.request(HttpMethod.POST, "foo-uri", response -> {
+      System.out.println("Received response with status code " + response.statusCode());
+    }).end("some-data");
 
-These methods create the http request and send it in a single method call and allow you to provide a handler that will be called with the http response when it comes back.
+### Writing request bodies
+요청을 생성할때 body에 데이터를 써야하는 경우나 전송전에 헤더를 작성해야하는 경우가 있을 겁니다. post 메서드나 범용 메서드인 request 메서드를 통해서 사용할 수 있습니다.
+이 메서드들은 요청을 즉시 전송하지 않고 HttpClientRequest 인스턴스를 리턴합니다. 이 인스턴스를 이용해서 body나 헤더를 작성할 수 있습니다.
 
-HttpClient client = vertx.createHttpClient();
+    HttpClient client = vertx.createHttpClient();
+    
+    HttpClientRequest request = client.post("some-uri", response -> {
+      System.out.println("Received response with status code " + response.statusCode());
+    });
+    
+    // Now do stuff with the request
+    request.putHeader("content-length", "1000");
+    request.putHeader("content-type", "text/plain");
+    request.write(body);
+    
+    // Make sure the request is ended when you're done with it
+    request.end();
+    
+    // Or fluently:
+    client.post("some-uri", response -> {
+      System.out.println("Received response with status code " + response.statusCode());
+    }).putHeader("content-length", "1000").putHeader("content-type", "text/plain").write(body).end();
+    
+    // Or event more simply:
+    client.post("some-uri", response -> {
+      System.out.println("Received response with status code " + response.statusCode());
+    }).putHeader("content-type", "text/plain").end(body);
 
-// Send a GET request
-client.getNow("/some-uri", response -> {
-  System.out.println("Received response with status code " + response.statusCode());
-});
+문자열을 UTF-8로 인코딩하거나 별도의 인코딩을 지정해줄수도 있고 버퍼를 통해 쓸수도 있습니다.
 
-// Send a GET request
-client.headNow("/other-uri", response -> {
-  System.out.println("Received response with status code " + response.statusCode());
-});
-Writing general requests
+    request.write("some data");
+    
+    // Write string encoded in specific encoding
+    request.write("some other data", "UTF-16");
+    
+    // Write a buffer
+    Buffer buffer = Buffer.buffer();
+    buffer.appendInt(123).appendLong(245l);
+    request.write(buffer);
 
-At other times you don’t know the request method you want to send until run-time. For that use case we provide general purpose request methods such as request which allow you to specify the HTTP method at run-time:
+그냥 단일 문자열이나 버퍼를 HTTP 요청에 쓰는 경우 end 메서드에 넘겨줄 내용을 전달 할 수도 있습니다.
 
-HttpClient client = vertx.createHttpClient();
+    request.end("some simple data");
+    
+    // Write buffer and end the request (send it) in a single call
+    Buffer buffer = Buffer.buffer().appendDouble(12.34d).appendLong(432l);
+    request.end(buffer);
 
-client.request(HttpMethod.GET, "some-uri", response -> {
-  System.out.println("Received response with status code " + response.statusCode());
-}).end();
+write 메서드를 처음 호출할때 wire에 작성되어있는 헤더에쓰는 결과가 반환됩니다. 실제 쓰기는 비동기적으로 이루어지고 호출 응답이 있을때까지는 아무일도 일어나지 않을 겁니다.
+body를 사용하는 Non-chunked HTTP 요청의 경우에는 Content-Length 헤더가 반드시 있어야 합니다. 따라서 chunked HTTP를 사용하지 않는다면 요청을 쓰기전에 Content-Length 헤더를 세팅해주어야만 합니다. 
+요청에 보낼 문자열이나 버퍼를 넘기는 형태로 end 메서드를 호출하는 경우라면 Vert.x 가 자동적으로 요청을 쓰기전에 Content-Length 헤더값을 계산해서 세팅할 겁니다. 
 
-client.request(HttpMethod.POST, "foo-uri", response -> {
-  System.out.println("Received response with status code " + response.statusCode());
-}).end("some-data");
-Writing request bodies
+만약 chunked HTTP를 사용한다면 Centent-Length 헤더를 세팅할 필요가 없습니다. 
 
-Sometimes you’ll want to write requests which have a body, or perhaps you want to write headers to a request before sending it.
+### Writing request headers
+아래와 같이 headers 메서드를 이용하면 multiMap에 헤더정보들을 세팅할 수 있습니다. 
 
-To do this you can call one of the specific request methods such as post or one of the general purpose request methods such as request.
+    MultiMap headers = request.headers();
+    headers.set("content-type", "application/json").set("other-header", "foo");
 
-These methods don’t send the request immediately, but instead return an instance of HttpClientRequest which can be used to write to the request body or write headers.
+headers는 MultiMap 인스턴스이며 add, set, remove 메서드를 사용할 수 있습니다. http 헤더에는 특정 키에 하나이상의 값을 세팅할 수 있습니다.
 
-Here are some examples of writing a POST request with a body: m
+또한 putHeader 메서드를 사용할 수 도 있습니다.
 
-HttpClient client = vertx.createHttpClient();
+    request.putHeader("content-type", "application/json").putHeader("other-header", "foo");
 
-HttpClientRequest request = client.post("some-uri", response -> {
-  System.out.println("Received response with status code " + response.statusCode());
-});
+요청에 헤드정보를 작성하려면 body부분이 기록되기전에 모두 작성되어야 합니다.
 
-// Now do stuff with the request
-request.putHeader("content-length", "1000");
-request.putHeader("content-type", "text/plain");
-request.write(body);
+### Ending HTTP requests
+HTTP 요청이 완료되었으면 마지막에 end 메서드를 호출해야만 합니다.
 
-// Make sure the request is ended when you're done with it
-request.end();
+요청을 마무리하는 시점에 아직 쓰여지지 않은 헤더나, 완료로 표시해야되는 헤더들이 작성됩니다. 
+요청은 여러가지 방법으로 마무리 할 수 있습니다. 전달인자가 없는 요청의 경우에는 간단하게 마무리 할 수 있습니다.
 
-// Or fluently:
+    request.end();
 
-client.post("some-uri", response -> {
-  System.out.println("Received response with status code " + response.statusCode());
-}).putHeader("content-length", "1000").putHeader("content-type", "text/plain").write(body).end();
+문자열이나 버퍼가 호출시에 제공되어야 하는 경우에는 end 메서드에 파라미터로 넘기거나 인자없이 end메서드를 호출하는 경우에는 write 메서드로 작성해줍니다.
 
-// Or event more simply:
+    request.end("some-data");
+    
+    // End it with a buffer
+    Buffer buffer = Buffer.buffer().appendFloat(12.3f).appendInt(321);
+    request.end(buffer);
 
-client.post("some-uri", response -> {
-  System.out.println("Received response with status code " + response.statusCode());
-}).putHeader("content-type", "text/plain").end(body);
-Methods exist to write strings in UTF-8 encoding and in any specific encoding and to write buffers:
+### Chunked HTTP requests
+Vert.x는 HTTP 요청에 Chunked Transfer encoding 을 지원합니다.
 
-request.write("some data");
+요청 body를 chunk에 작성하도록 하는 것입니다. 보통 크기가 큰 body의 경우에 크기를 알지 못한채 서버에 스트림형태로 전송됩니다. 
+setChunked 를 이용해서 요청을 chunk 에 넣을수 있습니다.
+chunked 모드 에서는 모든 write 메서드 호출은 새로운 chunk에 쓰여지게 됩니다. 그러므로 미리 헤더에 Content-Length를 세팅할 필요가 없습니다.
 
-// Write string encoded in specific encoding
-request.write("some other data", "UTF-16");
+    request.setChunked(true);
+    
+    // Write some chunks
+    for (int i = 0; i < 10; i++) {
+      request.write("this-is-chunk-" + i);
+    }
+    
+    request.end();
 
-// Write a buffer
-Buffer buffer = Buffer.buffer();
-buffer.appendInt(123).appendLong(245l);
-request.write(buffer);
-If you are just writing a single string or buffer to the HTTP request you can write it and end the request in a single call to the end function.
 
-request.end("some simple data");
+### Request timeouts
+setTimeout 메서드를 통해서 타임아웃을 세팅해줄 수 있습니다. 요청이 타임아웃기간동안 어떠한 데이터도 반환하지 않는 경우 예외 핸들러에(제공한다면)예외가 전달되고 요청은 종료됩니다.
 
-// Write buffer and end the request (send it) in a single call
-Buffer buffer = Buffer.buffer().appendDouble(12.34d).appendLong(432l);
-request.end(buffer);
-When you’re writing to a request, the first call to write will result in the request headers being written out to the wire.
+### Handling exceptions
+HttpClientRequest 인스턴스에 예외핸들러를 세팅해주면 요청시 발생하는 예외상황을 처리할 수 있습니다.
 
-The actual write is asynchronous and might not occur until some time after the call has returned.
+    HttpClientRequest request = client.post("some-uri", response -> {
+      System.out.println("Received response with status code " + response.statusCode());
+    });
+    request.exceptionHandler(e -> {
+      System.out.println("Received exception: " + e.getMessage());
+      e.printStackTrace();
+    });
 
-Non-chunked HTTP requests with a request body require a Content-Length header to be provided.
+2xx 가 아닌 응답에 대한 처리는 예외핸들러에서 지원하지 않으므로 HttpClientResponse 코드에서 처리 되어야 합니다.
 
-Consequently, if you are not using chunked HTTP then you must set the Content-Length header before writing to the request, as it will be too late otherwise.
+    HttpClientRequest request = client.post("some-uri", response -> {
+      if (response.statusCode() == 200) {
+        System.out.println("Everything fine");
+        return;
+      }
+      if (response.statusCode() == 500) {
+        System.out.println("Unexpected behavior on the server side");
+        return;
+      }
+    });
+    request.end();
 
-If you are calling one of the end methods that take a string or buffer then Vert.x will automatically calculate and set the Content-Length header before writing the request body.
-
-If you are using HTTP chunking a a Content-Length header is not required, so you do not have to calculate the size up-front.
-
-Writing request headers
-
-You can write headers to a request using the headers multi-map as follows:
-
-MultiMap headers = request.headers();
-headers.set("content-type", "application/json").set("other-header", "foo");
-The headers are an instance of MultiMap which provides operations for adding, setting and removing entries. Http headers allow more than one value for a specific key.
-
-You can also write headers using putHeader
-
-request.putHeader("content-type", "application/json").putHeader("other-header", "foo");
-If you wish to write headers to the request you must do so before any part of the request body is written.
-
-Ending HTTP requests
-
-Once you have finished with the HTTP request you must end it with one of the end operations.
-
-Ending a request causes any headers to be written, if they have not already been written and the request to be marked as complete.
-
-Requests can be ended in several ways. With no arguments the request is simply ended:
-
-request.end();
-Or a string or buffer can be provided in the call to end. This is like calling write with the string or buffer before calling end with no arguments
-
-request.end("some-data");
-
-// End it with a buffer
-Buffer buffer = Buffer.buffer().appendFloat(12.3f).appendInt(321);
-request.end(buffer);
-Chunked HTTP requests
-
-Vert.x supports HTTP Chunked Transfer Encoding for requests.
-
-This allows the HTTP request body to be written in chunks, and is normally used when a large request body is being streamed to the server, whose size is not known in advance.
-
-You put the HTTP request into chunked mode using setChunked.
-
-In chunked mode each call to write will cause a new chunk to be written to the wire. In chunked mode there is no need to set the Content-Length of the request up-front.
-
-request.setChunked(true);
-
-// Write some chunks
-for (int i = 0; i < 10; i++) {
-  request.write("this-is-chunk-" + i);
-}
-
-request.end();
-Request timeouts
-
-You can set a timeout for a specific http request using setTimeout.
-
-If the request does not return any data within the timeout period an exception will be passed to the exception handler (if provided) and the request will be closed.
-
-Handling exceptions
-
-You can handle exceptions corresponding to a request by setting an exception handler on the HttpClientRequest instance:
-
-HttpClientRequest request = client.post("some-uri", response -> {
-  System.out.println("Received response with status code " + response.statusCode());
-});
-request.exceptionHandler(e -> {
-  System.out.println("Received exception: " + e.getMessage());
-  e.printStackTrace();
-});
-This does not handle non 2xx response that need to be handled in the HttpClientResponse code:
-
-HttpClientRequest request = client.post("some-uri", response -> {
-  if (response.statusCode() == 200) {
-    System.out.println("Everything fine");
-    return;
-  }
-  if (response.statusCode() == 500) {
-    System.out.println("Unexpected behavior on the server side");
-    return;
-  }
-});
-request.end();
 IMPORTANT
-XXXNow methods cannot receive an exception handler.
-Specifying a handler on the client request
+XXXNow 메서드는 예외핸들러를 처리할 수 없습니다. 
 
-Instead of providing a response handler in the call to create the client request object, alternatively, you can not provide a handler when the request is created and set it later on the request object itself, using handler, for example:
 
-HttpClientRequest request = client.post("some-uri");
-request.handler(response -> {
-  System.out.println("Received response with status code " + response.statusCode());
-});
-Using the request as a stream
+### Specifying a handler on the client request
+클라이언트 요청 객체를 생성을 호출할때 응답핸들러를 제공하는 대신에 handler 메서드를 사용할 수 있습니다. 대신 요청이 생성된 이후 나중에 요청 객체 자체에 핸들러를 설정할 수는 없습니다. 
 
-The HttpClientRequest instance is also a WriteStream which means you can pump to it from any ReadStream instance.
+    HttpClientRequest request = client.post("some-uri");
+    request.handler(response -> {
+      System.out.println("Received response with status code " + response.statusCode());
+    });
 
-For, example, you could pump a file on disk to a http request body as follows:
+### Using the request as a stream
+HttpClientRequest 인스턴스는 모든 ReadStream 인스턴스로부터 스트림을 전송할수 있는 WriteStream이기도 합니다. 
+예를들어서 디스크의 파일을 http 요청 바디로 전송할수 있습니다.
 
-request.setChunked(true);
-Pump pump = Pump.pump(file, request);
-file.endHandler(v -> request.end());
-pump.start();
-Handling http responses
-You receive an instance of HttpClientResponse into the handler that you specify in of the request methods or by setting a handler directly on the HttpClientRequest object.
+    request.setChunked(true);
+    Pump pump = Pump.pump(file, request);
+    file.endHandler(v -> request.end());
+    pump.start();
 
-You can query the status code and the status message of the response with statusCode and statusMessage.
 
-client.getNow("some-uri", response -> {
-  // the status code - e.g. 200 or 404
-  System.out.println("Status code is " + response.statusCode());
 
-  // the status message e.g. "OK" or "Not Found".
-  System.out.println("Status message is " + response.statusMessage());
-});
-Using the response as a stream
+## Handling http responses
+HttpClientRequest 객체에 핸들러를 직접 세팅하거나 request 메소드에 명시하는 방법으로 HttpClientResponse 의 인스턴스를 핸들링 할 수 있습니다. 응답의 상태코드를 확인하거나 상태 메시지는 statusCode / statusMessage 메서드를 통해서 확인 할 수 있습니다.
 
-The HttpClientResponse instance is also a ReadStream which means you can pump it to any WriteStream instance.
+    client.getNow("some-uri", response -> {
+      // the status code - e.g. 200 or 404
+      System.out.println("Status code is " + response.statusCode());
+    
+      // the status message e.g. "OK" or "Not Found".
+      System.out.println("Status message is " + response.statusMessage());
+    });
 
-Response headers and trailers
+### Using the response as a stream
+HttpClientResponse 인스턴스는 모든 WriteStream 인스턴스에 펌프 할수 있는 ReadStream 이기도 합니다. 
 
-Http responses can contain headers. Use headers to get the headers.
+### Response headers and trailers
+Http 응답은 헤더를 포함할수 있습니다. headers 메서드로 헤더정보들을 확인할 수 있습니다. 
+헤더 객체는 MultiMap 으로 반환되며 하나의 키에 하나이상의 값이 존재할 수 있습니다.
 
-The object returned is a MultiMap as HTTP headers can contain multiple values for single keys.
+    String contentType = response.headers().get("content-type");
+    String contentLength = response.headers().get("content-lengh");
+    
+Chunked HTTP 응답은 트레일러를 포함할수 있습니다. 응답 body의 마지막 chunk에 전송됩니다.
+trailers 메서드를 통해서 확인할 수 있고 MultiMap 객체입니다.
 
-String contentType = response.headers().get("content-type");
-String contentLength = response.headers().get("content-lengh");
-Chunked HTTP responses can also contain trailers - these are sent in the last chunk of the response body.
+### Reading the request body
+응답의 헤더를 읽는데 성공했다면 응답핸들러가 호출됩니다. 
 
-You use trailers to get the trailers. Trailers are also a MultiMap.
+응답에 body가 포함되었다면 헤더가 읽힌 시점부터 여러개의 조각 형태로 도착합니다. 응답 핸들러를 호출하기 전에 모든 body의 내용이 도착할때까지 기다릴수 없습니다. 응답 내용이 매우 크면 대기시간이 길어질수 있고 메모리도 고갈될 수 있기 때문입니다. 
 
-Reading the request body
+응답 body의 부분들이 도착하게 되면, body 조각을 버퍼로 표현해서 핸들러가 호출됩니다.
 
-The response handler is called when the headers of the response have been read from the wire.
+    client.getNow("some-uri", response -> {
+      response.handler(buffer -> {
+        System.out.println("Received a part of the response body: " + buffer);
+      });
+    });
 
-If the response has a body this might arrive in several pieces some time after the headers have been read. We don’t wait for all the body to arrive before calling the response handler as the response could be very large and we might be waiting a long time, or run out of memory for large responses.
+응답 body가 그렇게 크지 않거나, 메모리에 모두 로딩된 채로 처리하고 싶은 경우라면 코드상에서 합칠 수 있습니다. 
 
-As parts of the response body arrive, the handler is called with a Buffer representing the piece of the body:
+    client.getNow("some-uri", response -> {
+      // Create an empty buffer
+      Buffer totalBuffer = Buffer.buffer();
+      response.handler(buffer -> {
+        System.out.println("Received a part of the response body: " + buffer.length());
+        totalBuffer.appendBuffer(buffer);
+      });
+      response.endHandler(v -> {
+        // Now all the body has been read
+        System.out.println("Total response body length is " + totalBuffer.length());
+      });
+    });
 
-client.getNow("some-uri", response -> {
+또한 편리하게 bodyHandler 를 이용하면 응답을 모두 읽어낸 이후 모든 body 내용을 처리 할 수 있습니다. 
 
-  response.handler(buffer -> {
-    System.out.println("Received a part of the response body: " + buffer);
-  });
-});
-If you know the response body is not very large and want to aggregate it all in memory before handling it, you can either aggregate it yourself:
+    client.getNow("some-uri", response -> {
+      response.bodyHandler(totalBuffer -> {
+        // Now all the body has been read
+        System.out.println("Total response body length is " + totalBuffer.length());
+      });
+    });
 
-client.getNow("some-uri", response -> {
+### Response end handler
+response 객체의 endHandler 모든 응답 body가 읽혀있거나 body가 없는 경우에 헤더를 모두 읽은 이후 응답핸들러가 호출된경우 호출됩니다.
 
-  // Create an empty buffer
-  Buffer totalBuffer = Buffer.buffer();
+### Reading cookies from the response
+response 의 cookies 메서드를 통해서 쿠키 목록을 가져올 수 있습니다.
+응답에서 Set-Cookie 헤더를 가지고 파싱해서 쓸수도 있습니다.
 
-  response.handler(buffer -> {
-    System.out.println("Received a part of the response body: " + buffer.length());
+### 100-Continue handling
+HTTP 1.1 명세에 의하면 클라이언트가 Expect: 100-Continue 헤더를 세팅할수 있고 나머지 요청 body를 존송하기 전에 요청헤더에 전송할 수 있습니다.
+서버는 나머지 body를 전송해도 좋다는 의미로 잠정적인 Status: 100 (Continue) 상태를 응답합니다. 
 
-    totalBuffer.appendBuffer(buffer);
-  });
+여기의 아이디어는 많은 양의 데이터가 전송되기 전에 서버가 데이터를 받아들이거나 거절할수 있도록 합니다. 많은 양의 데이터를 전송했는데 서버에서 받아들이지 않는다면 네트워크 대역이 낭비되거나 서버가 데이터를 읽어서 무시하는데 로드가 걸릴 수 있기 때문입니다.
 
-  response.endHandler(v -> {
-    // Now all the body has been read
-    System.out.println("Total response body length is " + totalBuffer.length());
-  });
-});
-Or you can use the convenience bodyHandler which is called with the entire body when the response has been fully read:
-
-client.getNow("some-uri", response -> {
-
-  response.bodyHandler(totalBuffer -> {
-    // Now all the body has been read
-    System.out.println("Total response body length is " + totalBuffer.length());
-  });
-});
-Response end handler
-
-The response endHandler is called when the entire response body has been read or immediately after the headers have been read and the response handler has been called if there is no body.
-
-Reading cookies from the response
-
-You can retrieve the list of cookies from a response using cookies.
-
-Alternatively you can just parse the Set-Cookie headers yourself in the response.
-
-100-Continue handling
-
-According to the HTTP 1.1 specification a client can set a header Expect: 100-Continue and send the request header before sending the rest of the request body.
-
-The server can then respond with an interim response status Status: 100 (Continue) to signify to the client that it is ok to send the rest of the body.
-
+Vert.x sms 클라이언트 요청 객체에 continueHandler를 세팅할 수 있게 했습니다. 서버가 데이터를 받을수 있어서 Status: 100 (Continue) 응답을 주게되면 실행됩니다. 요청의 헤드를 전송하기 위한 sendHead 메서드와 결합해서 사용할 수 있습니다. 
 The idea here is it allows the server to authorise and accept/reject the request before large amounts of data are sent. Sending large amounts of data if the request might not be accepted is a waste of bandwidth and ties up the server in reading data that it will just discard.
 
 Vert.x allows you to set a continueHandler on the client request object
