@@ -415,7 +415,7 @@ HTTP 압축이 활성화 되어있다면 서버는 클라이언트의 Accpet-Enc
 
 ## Making requests
 http client 는 매우 유연한 구조를 가지고 있어서 다양한 방법으로 요청을 생성할 수 있습니다.
-동일한 host/port를 이용해서 반복적으로 요청을 생성해야 하는 경우가 있습니다. 요청 생성시마다 반복되는 코드를 개선하기 위해서 기본 host/port를 설정 할 수 있습니다. 
+동일한 host/port를 이용해서 반복적으로 요청을 생성해야 하는 경우가 있습니다. 요청 생성시마다 반복되는 코드를 줄이기 위해서 기본 host/port를 설정 할 수 있습니다. 
 
     HttpClientOptions options = new HttpClientOptions().setDefaultHost("wibble.com");
     // Can also set default port if you want...
@@ -437,6 +437,7 @@ http client 는 매우 유연한 구조를 가지고 있어서 다양한 방법�
     client.getNow("foo.othercompany.com", "/other-uri", response -> {
       System.out.println("Received response with status code " + response.statusCode());
     });
+
 
 Both methods of specifying host/port are supported for all the different ways of making requests with the client.
 
