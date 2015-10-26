@@ -324,42 +324,50 @@ Running a test suite with the Vert.x CLI
     Passed my_test_case
     End test suite my_suite , run: 1, Failures: 0, Errors: 0
 
-Such test suite just need to be executed via the run command, the vertx test command takes care of configuring reporting, timeout, etc…​, pretty much like in this example:
+run 명령을 통해서 수행해야 하는 test suite 같은 경우에는, vertx test 명령에 리포팅, 타임아웃, 등등 다음과 같이 설정을 추가해 줄 수 있습니다.
 
-TestSuite suite = TestSuite.create("the_test_suite");
-suite.test("my_test_case", context -> {
-  String s = "value";
-  context.assertEquals("value", s);
-});
-suite.run();
-The vertx test command extends the vertx run command. The exit behavior of the JVM is changed the JVM exits when the test suite is executed and a return value is provided indicating the tests success (0) or failure (1).
+    TestSuite suite = TestSuite.create("the_test_suite");
+    suite.test("my_test_case", context -> {
+      String s = "value";
+      context.assertEquals("value", s);
+    });
+    suite.run();
 
-NOTE
-several test suites can executed in the same verticle, Vert.x Unit waits until completion of all suite executed.
-Test suite completion
-No assumptions can be made about when the test suite will be completed, and if some code needs to be executed after the test suite, it should either be in the test suite after callback or as callback of the Completion:
+vertx test 명령은 vertx run 명령을 상속합니다. JVM의 exit 은 테스트가 성공(0)인지 실패(1) 인지를 가르키는 값이 반환되면 일어납니다. 
+
+NOTE : 몇몇 test suite 들은 같은 버티클안에서 실행할수 있습니다. Vert.x Unit 은 모든 suite 가 실행되고 완료될때까지 기다립니다.
+
+
+
+## Test suite completion
+test suite 가 완료되었음을 가정하는 상황을 가정할 수는 없습니다. 만약 test suite 이후에 실행되어야 하는 코드가 필요한 경우는 test suite의 after 콜백이나 Completion 콜백을 이용해야 합니다. 
 
 Test suite execution callback
-TestCompletion completion = suite.run(vertx);
 
-// Simple completion callback
-completion.handler(ar -> {
-  if (ar.succeeded()) {
-    System.out.println("Test suite passed!");
-  } else {
-    System.out.println("Test suite failed:");
-    ar.cause().printStackTrace();
-  }
-});
-The Completion object provides also a resolve method that takes a Future object, this Future will be notified of the test suite execution:
+    TestCompletion completion = suite.run(vertx);
+    
+    // Simple completion callback
+    completion.handler(ar -> {
+      if (ar.succeeded()) {
+        System.out.println("Test suite passed!");
+      } else {
+        System.out.println("Test suite failed:");
+        ar.cause().printStackTrace();
+      }
+    });
+
+Completion 객체는 또한 resolve 메서드를 제공합니다. Future 객체가 필요하고 Future는 test suite 실행을 알리게 됩니다. 
 
 Resolving the start Future with the test suite
-TestCompletion completion = suite.run();
 
-// When the suite completes, the future is resolved
-completion.resolve(startFuture);
-This allow to easily create a test verticle whose deployment is the test suite execution, allowing the code that deploys it to be easily aware of the success or failure.
+    TestCompletion completion = suite.run();
+    
+    // When the suite completes, the future is resolved
+    completion.resolve(startFuture);
 
+개발하면서 test 버티클을 생성하기 쉽게 해주고 배포된 코드가 성공인지 실패인지 쉽게 알수 있도록 합니다. 
+
+완료 객체는 test suite의 완료시점까지 block하는 latch처럼 쓸수 있습니다. 
 The completion object can also be used like a latch to block until the test suite completes. This should be used when the thread running the test suite is not the same than the current thread:
 
 Blocking until the test suite completes
